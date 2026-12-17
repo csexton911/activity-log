@@ -413,24 +413,44 @@ async function viewLog(sub) {
     resolution: h("textarea", { rows: 2 }, u.resolution || ""),
   }));
 
+  const skipBtn = (x, card) => h("button", { class: "ghost small", type: "button", onclick: (e) => {
+    x.keep = !x.keep; card.style.opacity = x.keep ? 1 : .4; e.target.textContent = x.keep ? "Skip" : "Include";
+  } }, "Skip");
+  const newItemCard = (x, label) => {
+    const card = h("div", { class: "card review-card" });
+    card.append(h("div", { class: "row spread" }, h("h3", {}, label), skipBtn(x, card)), x.form.el);
+    return card;
+  };
+
   const cards = [];
   upd.forEach((x) => {
     const target = openById[x.u.item_id];
-    const card = h("div", { class: "card review-card update" },
+    const card = h("div", { class: "card review-card update" });
+    // Turn a suggested update into its own new item (for a new problem the AI matched to an old one)
+    const makeNew = h("button", { class: "small", type: "button" }, "Make it a new item instead");
+    makeNew.addEventListener("click", () => {
+      x.keep = false;
+      const it = x.u.as_new && typeof x.u.as_new === "object" ? { ...x.u.as_new } : {
+        title: x.note.value.trim().split(/[.\n]/)[0].slice(0, 80), kind: "issue",
+        status: x.status.value || "open", event_date: x.date.value, problem: x.note.value.trim(),
+        assets: target?.assets || [], location: target?.location,
+      };
+      if (!it.event_date) it.event_date = x.date.value;
+      const nx = { form: itemForm(cleanItem(it), { compact: true }), keep: true };
+      forms.push(nx);
+      card.replaceWith(newItemCard(nx, "New item (instead of an update)"));
+      toast("Changed to a new item. Check the details, then save.");
+    });
+    card.append(
       h("div", { class: "row spread" },
         h("h3", {}, "Update to existing item: ", h("a", { href: `#/item/${x.u.item_id}`, target: "_blank" }, `#${x.u.item_id} ${target?.title || ""}`)),
-        h("button", { class: "ghost small", type: "button", onclick: (e) => { x.keep = !x.keep; card.style.opacity = x.keep ? 1 : .4; e.target.textContent = x.keep ? "Skip" : "Include"; } }, "Skip")),
+        skipBtn(x, card)),
+      h("p", { class: "small muted", style: "margin:.2rem 0 .6rem" }, "Is this actually a separate, new problem? ", makeNew),
       h("div", { class: "fields" }, field("Date", x.date), field("New status", x.status),
         field("Note", x.note, true), field("Resolution (if resolved)", x.resolution, true)));
     cards.push(card);
   });
-  forms.forEach((x, n) => {
-    const card = h("div", { class: "card review-card" },
-      h("div", { class: "row spread" }, h("h3", {}, `New item ${n + 1} of ${forms.length}`),
-        h("button", { class: "ghost small", type: "button", onclick: (e) => { x.keep = !x.keep; card.style.opacity = x.keep ? 1 : .4; e.target.textContent = x.keep ? "Skip" : "Include"; } }, "Skip")),
-      x.form.el);
-    cards.push(card);
-  });
+  forms.forEach((x, n) => cards.push(newItemCard(x, `New item ${n + 1} of ${forms.length}`)));
 
   const saveBtn = h("button", { class: "accent", type: "button" }, "Save all");
   saveBtn.addEventListener("click", async () => {

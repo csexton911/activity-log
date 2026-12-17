@@ -1,0 +1,21 @@
+# Pings Supabase twice a week so the free project isn't paused for inactivity.
+# Needs two repository secrets (Settings > Secrets and variables > Actions):
+#   SUPABASE_URL       e.g. https://abcd1234.supabase.co
+#   SUPABASE_ANON_KEY  the same anon / publishable key that's in config.js
+name: Keep Supabase awake
+on:
+  schedule:
+    - cron: "17 13 * * 1,4"   # Mondays and Thursdays
+  workflow_dispatch: {}
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping database
+        env:
+          URL: ${{ secrets.SUPABASE_URL }}
+          KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          curl -fsS -X POST "$URL/rest/v1/rpc/ping" \
+            -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
+            -H "Content-Type: application/json" -d '{}'

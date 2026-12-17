@@ -146,7 +146,18 @@ async function callAI(payload) {
   const { data, error } = await sb.functions.invoke("ai", { body: { today: localDate(), ...payload } });
   if (error) {
     let msg = error.message;
-    try { const b = await error.context?.json?.(); if (b?.error) msg = b.error; } catch { /* keep msg */ }
+    const res = error.context; // the HTTP response, when there was one
+    const status = res?.status;
+    let bodyText = "";
+    try { bodyText = await res?.text?.(); } catch { /* no body */ }
+    let body = null; try { body = JSON.parse(bodyText); } catch { /* not JSON */ }
+    if (body?.error) msg = body.error;
+    else if (status === 546 || /wall ?clock/i.test(bodyText))
+      msg = "The AI took longer than Supabase's free 150-second limit, so it was stopped. Try again; shorter notes finish faster.";
+    else if (status === 401) msg = "Not signed in, or the AI function is rejecting the sign-in. Sign out and back in; see README Troubleshooting if it continues.";
+    else if (status === 404) msg = "The AI function wasn't found. Check it's deployed in Supabase with the name \"ai\".";
+    else if (status) msg = `The AI function failed (HTTP ${status}${bodyText ? ": " + bodyText.slice(0, 160) : ""}). Supabase > Edge Functions > ai > Logs has details.`;
+    else if (/fetch|network/i.test(msg)) msg = "Couldn't reach the server. Check your connection and try again.";
     throw new Error(msg);
   }
   if (data?.error) throw new Error(data.error);
@@ -373,7 +384,14 @@ async function viewLog(sub) {
   let parsed;
   try {
     loadRegistry(true).catch(() => {});
-    parsed = await callAI({ action: "parse", text });
+    const started = performance.now();
+    const tick = setInterval(() => {
+      const sec = Math.round((performance.now() - started) / 1000);
+      status.replaceChildren(h("span", { class: "spinner" }), ` Sorting your notes… ${sec}s`);
+    }, 1000);
+    try { parsed = await callAI({ action: "parse", text }); }
+    finally { clearInterval(tick); }
+    parsed.elapsed = (performance.now() - started) / 1000;
   } catch (e) {
     status.replaceChildren(
       h("p", { class: "error" }, "Couldn't sort it automatically: " + e.message),
@@ -445,6 +463,8 @@ async function viewLog(sub) {
 
   status.replaceChildren(
     h("p", { class: "small muted" }, `Found ${forms.length} new item(s)` + (upd.length ? ` and ${upd.length} update(s) to open items` : "") + ". Check and edit anything, then save."),
+    h("p", { class: "small muted" }, `Sorted in ${parsed.elapsed.toFixed(1)}s` + (parsed.timing
+      ? ` (AI ${(parsed.timing.ai_ms / 1000).toFixed(1)}s, ${parsed.timing.assets_sent} assets sent, ${parsed.timing.model})` : "")),
     h("details", {}, h("summary", {}, "Your original text"), h("pre", { class: "raw" }, text)));
   view.append(...cards,
     ...(cards.length ? [] : [h("div", { class: "card" }, "The AI didn't find anything to log. You can save it as a plain note.")]),

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Activity Log</title>
+  <meta name="theme-color" content="#14213d">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Activity Log">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#/dash"><img src="icon.svg" alt="" width="26" height="26"><span id="appName">Activity Log</span></a>
+    <nav class="topnav" id="topnav"></nav>
+    <button class="ghost small" id="userBtn" hidden></button>
+  </header>
+
+  <main id="view" aria-live="polite">
+    <div class="center muted">Loading…</div>
+  </main>
+
+  <nav class="tabbar" id="tabbar" hidden></nav>
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="config.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
